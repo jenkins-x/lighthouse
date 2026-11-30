@@ -175,7 +175,8 @@ func enableAlphaAPIFields(ctx context.Context) context.Context {
 	})
 	cfg := &config.Config{
 		Defaults: &config.Defaults{
-			DefaultTimeoutMinutes: 60,
+			DefaultTimeoutMinutes:             60,
+			DefaultMaxMatrixCombinationsCount: config.DefaultMaxMatrixCombinationsCount,
 		},
 		FeatureFlags: featureFlags,
 	}
