@@ -1,4 +1,4 @@
-package scmclients_test
+package filebrowser_test
 
 import (
 	"net/http"
@@ -7,13 +7,14 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/jenkins-x/go-scm/scm"
 	"github.com/jenkins-x/lighthouse/pkg/filebrowser"
-	"github.com/jenkins-x/lighthouse/pkg/scmclients"
+	fbfake "github.com/jenkins-x/lighthouse/pkg/filebrowser/fake"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
-const fileToken = "s3cr3t-file-token"
+const token = "s3cr3t-token"
 
 type recordedRequest struct {
 	user         string
@@ -25,7 +26,7 @@ type recordedRequest struct {
 var (
 	withToken = recordedRequest{
 		user:         "bot",
-		password:     fileToken,
+		password:     token,
 		hasBasicAuth: true,
 		carriesToken: true,
 	}
@@ -64,12 +65,12 @@ func (r *recorder) port(t *testing.T) string {
 }
 
 func carriesToken(r *http.Request, basicAuthPassword string) bool {
-	if strings.Contains(basicAuthPassword, fileToken) || strings.Contains(r.URL.String(), fileToken) {
+	if strings.Contains(basicAuthPassword, token) || strings.Contains(r.URL.String(), token) {
 		return true
 	}
 	for _, values := range r.Header {
 		for _, v := range values {
-			if strings.Contains(v, fileToken) {
+			if strings.Contains(v, token) {
 				return true
 			}
 		}
@@ -79,12 +80,23 @@ func carriesToken(r *http.Request, basicAuthPassword string) bool {
 
 func newFileBrowsers(t *testing.T, server string) *filebrowser.FileBrowsers {
 	t.Helper()
-	t.Setenv("GIT_KIND", "")
-	t.Setenv("GIT_SERVER", "")
-	t.Setenv("GIT_USER", "")
-	t.Setenv("GIT_TOKEN", fileToken)
-	cs := newClientSet(t, configGetter("fake", server, "bot"), scmclients.Options{})
-	return cs.FileBrowsers
+	u, err := url.Parse(server)
+	require.NoError(t, err)
+	fb, err := filebrowser.NewFileBrowsers(server, fbfake.NewFakeFileBrowser("test_data", true),
+		filebrowser.WithServerAuth(u, "bot", scm.StaticTokenSource(token)))
+	require.NoError(t, err)
+	return fb
+}
+
+func TestGetURLWithoutServerAuthOmitsToken(t *testing.T) {
+	gitServer := newRecorder(t, nil)
+	fb, err := filebrowser.NewFileBrowsers(gitServer.server.URL, fbfake.NewFakeFileBrowser("test_data", true))
+	require.NoError(t, err)
+
+	_, err = fb.GetURL(gitServer.server.URL + "/pipeline.yaml")
+	require.NoError(t, err)
+
+	assert.Equal(t, []recordedRequest{withoutToken}, gitServer.requests)
 }
 
 func TestGetURLAuthenticatesToGitServer(t *testing.T) {

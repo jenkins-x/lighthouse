@@ -116,7 +116,7 @@ func New(cfg config.Getter, o Options) (*ClientSet, error) {
 	}
 
 	fileBrowsers, err := filebrowser.NewFileBrowsers(server, filebrowser.NewFileBrowserFromGitClient(gitFactory),
-		filebrowser.WithHTTPClient(serverAuthClient(u, creds)))
+		filebrowser.WithServerAuth(u, creds.CloneUser(), creds))
 	if err != nil {
 		return nil, errors.Join(fmt.Errorf("creating file browsers for %s: %w", server, err), gitClient.Clean(), gitFactory.Clean())
 	}

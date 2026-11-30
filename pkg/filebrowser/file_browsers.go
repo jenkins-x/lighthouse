@@ -27,16 +27,6 @@ type FileBrowsers struct {
 	httpClient *http.Client
 }
 
-// Option configures FileBrowsers.
-type Option func(*FileBrowsers)
-
-// WithHTTPClient sets the client GetURL fetches with.
-func WithHTTPClient(c *http.Client) Option {
-	return func(f *FileBrowsers) {
-		f.httpClient = c
-	}
-}
-
 // NewFileBrowsers creates a new file browsers service for the lighthouse git server URL and file browser
 // if the current server URL is not github.com then creates a second file browser so that we can use the uses: Git URI
 // syntax for accessing github resources as well as to access the lighthouse git server too
@@ -91,7 +81,7 @@ func NewFileBrowsers(serverURL string, fb Interface, opts ...Option) (*FileBrows
 	return answer, nil
 }
 
-// GetURL fetches the file at url, unauthenticated unless a client was set with WithHTTPClient.
+// GetURL fetches the file at url, unauthenticated unless WithServerAuth was set.
 func (f *FileBrowsers) GetURL(url string) ([]byte, error) {
 	req, err := http.NewRequest(http.MethodGet, url, http.NoBody)
 	if err != nil {
