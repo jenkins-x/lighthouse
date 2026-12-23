@@ -1,0 +1,33 @@
+apiVersion: tekton.dev/v1beta1
+kind: PipelineRun
+metadata:
+  name: matrix
+spec:
+  pipelineSpec:
+    tasks:
+      - name: list-dirs
+        taskSpec:
+          results:
+          - name: dirs
+            type: array
+          steps:
+          - name: list
+            image: ubuntu:jammy
+            script: |
+              #!/usr/bin/env sh
+              echo -n '["a","b"]' > $(results.dirs.path)
+      - name: build
+        runAfter:
+          - list-dirs
+        matrix:
+          params:
+          - name: dir
+            value: $(tasks.list-dirs.results.dirs[*])
+        taskSpec:
+          params:
+          - name: dir
+            type: string
+          steps:
+            - image: uses:./test_data/load_pipelinerun/pipeline-matrix/build-task.yaml
+              name: ""
+  serviceAccountName: tekton-bot

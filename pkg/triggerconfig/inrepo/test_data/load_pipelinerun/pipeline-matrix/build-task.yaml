@@ -1,0 +1,14 @@
+apiVersion: tekton.dev/v1beta1
+kind: Task
+metadata:
+  name: build
+spec:
+  params:
+  - name: dir
+    type: string
+  steps:
+    - name: build
+      image: ubuntu:jammy
+      script: |
+        #!/usr/bin/env sh
+        echo "building $(params.dir)"

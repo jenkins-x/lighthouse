@@ -4,7 +4,6 @@ import (
 	"context"
 	"strings"
 
-	"github.com/tektoncd/pipeline/pkg/apis/config"
 	pipelinev1 "github.com/tektoncd/pipeline/pkg/apis/pipeline/v1"
 
 	"github.com/pkg/errors"
@@ -143,8 +142,6 @@ func DefaultPipelineParameters(prs *pipelinev1.PipelineRun) (*pipelinev1.Pipelin
 
 	// lets validate to make sure its valid
 	ctx := context.TODO()
-	// lets enable alpha fields
-	ctx = enableAlphaAPIFields(ctx)
 
 	// lets avoid missing workspaces causing issues
 	if len(prs.Spec.Workspaces) > 0 {
@@ -167,19 +164,6 @@ func DefaultPipelineParameters(prs *pipelinev1.PipelineRun) (*pipelinev1.Pipelin
 		return prs, errors.Wrapf(err, "failed to validate generated PipelineRun")
 	}
 	return prs, nil
-}
-
-func enableAlphaAPIFields(ctx context.Context) context.Context {
-	featureFlags, _ := config.NewFeatureFlagsFromMap(map[string]string{
-		"enable-api-fields": "alpha",
-	})
-	cfg := &config.Config{
-		Defaults: &config.Defaults{
-			DefaultTimeoutMinutes: 60,
-		},
-		FeatureFlags: featureFlags,
-	}
-	return config.ToContext(ctx, cfg)
 }
 
 func addDefaultParameterSpecs(params []pipelinev1.ParamSpec, defaults []pipelinev1.ParamSpec) []pipelinev1.ParamSpec {
