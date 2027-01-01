@@ -160,6 +160,9 @@ func (c *client) Clone(repo string) (*Repo, error) {
 	} else {
 		// Cache hit. Do a git fetch to keep updated.
 		c.logger.Infof("Fetching %s.", repo)
+		if err := c.setOrigin(cache, getRemote(repo, c, base)); err != nil {
+			return nil, err
+		}
 		if b, err := retryCmd(c.logger, cache, c.git, "fetch"); err != nil {
 			return nil, fmt.Errorf("git fetch error: %v. output: %s", err, string(b))
 		}
@@ -216,6 +219,9 @@ func (c *client) SparseClone(repo string, sparseCheckoutPatterns []string) (*Rep
 	} else {
 		// Cache hit. Do a git fetch to keep updated.
 		c.logger.Infof("Fetching %s.", repo)
+		if err := c.setOrigin(cache, getRemote(repo, c, base)); err != nil {
+			return nil, err
+		}
 		if b, err := retryCmd(c.logger, cache, c.git, "fetch", "--depth=10"); err != nil {
 			return nil, fmt.Errorf("git fetch error: %v. output: %s", err, string(b))
 		}
@@ -229,6 +235,16 @@ func (c *client) SparseClone(repo string, sparseCheckoutPatterns []string) (*Rep
 		user:   user,
 		pass:   pass,
 	}, nil
+}
+
+// setOrigin points the cache's origin at remote, as the stored URL carries the token it was cloned with.
+func (c *client) setOrigin(dir, remote string) error {
+	cmd := exec.Command(c.git, "remote", "set-url", "origin", remote) // #nosec
+	cmd.Dir = dir
+	if b, err := cmd.CombinedOutput(); err != nil {
+		return fmt.Errorf("git remote set-url error: %v. output: %s", err, string(b))
+	}
+	return nil
 }
 
 func getRemote(repo string, c *client, base string) string {

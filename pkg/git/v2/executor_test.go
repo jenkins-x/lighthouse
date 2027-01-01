@@ -19,11 +19,13 @@ package git
 import (
 	"bytes"
 	"errors"
+	"fmt"
 	"reflect"
 	"testing"
 
 	"github.com/google/go-cmp/cmp"
 	"github.com/sirupsen/logrus"
+	"github.com/sirupsen/logrus/hooks/test"
 
 	"k8s.io/apimachinery/pkg/util/diff"
 )
@@ -124,5 +126,33 @@ func TestCensoringExecutor_Run(t *testing.T) {
 				t.Errorf("%s: got incorrect command output: %v", testCase.name, diff.Diff(string(actual), string(testCase.expectedOut)))
 			}
 		})
+	}
+}
+
+func TestCensoringExecutor_RunRedactsURLCredentialsInLogs(t *testing.T) {
+	logger, hook := test.NewNullLogger()
+	logger.SetLevel(logrus.DebugLevel)
+	e := censoringExecutor{
+		logger: logrus.NewEntry(logger),
+		censor: func(content []byte) []byte {
+			return content
+		},
+		execute: func(dir, command string, args ...string) ([]byte, error) {
+			return nil, nil
+		},
+	}
+
+	_, err := e.Run("remote", "set-url", "origin", "https://bot:secret-token@github.com/org/repo")
+	if err != nil {
+		t.Fatalf("expected no error but got one: %v", err)
+	}
+
+	entry := hook.LastEntry()
+	if entry == nil {
+		t.Fatal("expected a log entry but got none")
+	}
+	expected := "remote set-url origin https://bot:xxxxx@github.com/org/repo"
+	if actual := entry.Data["args"]; actual != expected {
+		t.Errorf("got incorrect logged args: %v", diff.Diff(fmt.Sprint(actual), expected))
 	}
 }

@@ -17,6 +17,7 @@ limitations under the License.
 package git
 
 import (
+	"net/url"
 	"os/exec"
 	"strings"
 
@@ -64,7 +65,7 @@ type censoringExecutor struct {
 }
 
 func (e *censoringExecutor) Run(args ...string) ([]byte, error) {
-	logger := e.logger.WithField("args", strings.Join(args, " "))
+	logger := e.logger.WithField("args", redactArgs(args))
 	b, err := e.execute(e.dir, e.git, args...)
 	b = e.censor(b)
 	if err != nil {
@@ -73,4 +74,20 @@ func (e *censoringExecutor) Run(args ...string) ([]byte, error) {
 		logger.Debug("Running command succeeded.")
 	}
 	return b, err
+}
+
+func redactArgs(args []string) string {
+	redacted := make([]string, len(args))
+	for i, arg := range args {
+		redacted[i] = redactURL(arg)
+	}
+	return strings.Join(redacted, " ")
+}
+
+func redactURL(arg string) string {
+	u, err := url.Parse(arg)
+	if err != nil || u.User == nil {
+		return arg
+	}
+	return u.Redacted()
 }

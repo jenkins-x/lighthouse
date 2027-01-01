@@ -299,6 +299,14 @@ func (i *interactor) Am(path string) error {
 // RemoteUpdate fetches all updates from the remote.
 func (i *interactor) RemoteUpdate() error {
 	i.logger.Info("Updating from remote")
+	remote, err := i.remote()
+	if err != nil {
+		return fmt.Errorf("could not resolve remote for updating: %v", err)
+	}
+	// The mirror's stored origin carries the token it was cloned with, which may have expired.
+	if out, err := i.executor.Run("remote", "set-url", "origin", remote); err != nil {
+		return fmt.Errorf("error setting remote: %v %v", err, string(out))
+	}
 	if out, err := i.executor.Run("remote", "update"); err != nil {
 		return fmt.Errorf("error updating: %v %v", err, string(out))
 	}
